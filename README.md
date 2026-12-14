@@ -1,36 +1,82 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tesoreria
 
-## Getting Started
+Applicazione web di tesoreria aziendale, **multi-azienda**: tiene separata la
+contabilità di più aziende (scegli l'azienda attiva dal menu in alto, nessun login).
 
-First, run the development server:
+Cosa fa: saldi per banca, linee di credito e finanziamenti, scadenzario attivo/passivo,
+voci ricorrenti (IVA, stipendi...), cash flow previsionale a 13 settimane, simulatore di
+scenario, concentrazione fornitori, leva finanziaria (PFN/EBITDA), report PDF settimanale,
+soglie di allerta configurabili per azienda.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Stack: Next.js 16 (App Router), React 19, Prisma 7 + SQLite, Tailwind 4, Zod, Recharts.
+Il database è un singolo file locale (`dev.db`): nessun server da installare.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Installazione su Windows 11
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Installa Node.js LTS (20.9 o superiore) e Git. In PowerShell:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   ```powershell
+   winget install OpenJS.NodeJS.LTS
+   winget install Git.Git
+   ```
 
-## Learn More
+   Chiudi e riapri il terminale, poi controlla con `node -v`.
 
-To learn more about Next.js, take a look at the following resources:
+2. Scarica il progetto e installa le dipendenze:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   ```powershell
+   git clone https://github.com/libretrading/tesoreria-app.git
+   cd tesoreria-app
+   npm install
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   Se `npm install` fallisce su `better-sqlite3`, installa "Visual Studio Build Tools"
+   con il carico di lavoro "Sviluppo desktop con C++" e riprova.
 
-## Deploy on Vercel
+3. Crea il file `.env` e il database (vuoto):
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   ```powershell
+   Set-Content .env 'DATABASE_URL="file:./dev.db"'
+   npx prisma migrate deploy
+   npx prisma generate
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+4. Avvia:
+
+   ```powershell
+   npm run dev
+   ```
+
+   Apri http://localhost:3000: al primo accesso ti chiede di creare la tua azienda.
+   Il database parte **vuoto**. Non eseguire `npm run db:seed` (inserisce dati demo).
+
+Per l'uso quotidiano, più veloce: `npm run build` e poi `npm run start`.
+
+**Backup:** tutti i dati sono nel file `dev.db` nella cartella del progetto. Copialo
+periodicamente. Non va mai committato (è già in `.gitignore`).
+
+## Personalizzare l'app
+
+- **Linee di business** (usate negli incassi): `lib/labels.ts`, costante `BUSINESS_LINE_LABELS`.
+- **Soglie e valori predefiniti degli alert**: `lib/thresholds.ts`.
+- **Etichette, categorie ricorrenti, tipi di fido**: `lib/labels.ts`.
+- **Struttura dei dati**: `prisma/schema.prisma`.
+- **Idee non ancora implementate** (import CSV/Excel dal gestionale...): `NOTES.md`.
+
+## Regole per chi modifica il codice (anche un assistente AI)
+
+Queste regole valgono anche per Codex / Claude Code. `AGENTS.md` contiene le stesse indicazioni.
+
+- Questa versione di Next.js ha differenze rispetto a quella "classica": prima di scrivere
+  codice consulta le guide in `node_modules/next/dist/docs/`.
+- Prima di dire "fatto" devono passare `npx tsc --noEmit` e `npm run lint`.
+- Dopo ogni modifica a `prisma/schema.prisma`: `npx prisma migrate dev --name <nome>` e
+  `npx prisma generate`.
+- **Multi-azienda:** ogni tabella ha `companyId`. Ogni query e ogni mutazione deve filtrare
+  per `companyId` (vedi `lib/company.ts`: `requireActiveCompanyId` nelle pagine,
+  `getActiveCompanyId` nelle server action). Mai leggere o scrivere dati senza.
+- Nei file `actions.ts` (`"use server"`) si esportano **solo funzioni async**, mai tipi.
+  Il tipo `ActionResult` è in `lib/action-errors.ts`.
+- Le server action validano con Zod (`lib/validation.ts`) e restituiscono `ActionResult`
+  invece di lanciare eccezioni.
+- Non committare `.env` né `dev.db`.

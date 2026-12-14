@@ -1,10 +1,14 @@
+/**
+ * PERSONALIZZA: linee di business dell'azienda.
+ * Formato chiave: "<tipo>_<descrizione>", dove <tipo> deve essere una chiave di
+ * SERVICE_TYPE_LABELS (noleggio, vendita, assistenza) usata per il raggruppamento.
+ * Le chiavi sono salvate nel database: se le rinomini, aggiorna anche i dati esistenti.
+ */
 export const BUSINESS_LINE_LABELS: Record<string, string> = {
-  noleggio_carrelli: "Noleggio carrelli",
-  vendita_carrelli: "Vendita carrelli",
-  assistenza_carrelli: "Assistenza carrelli",
-  noleggio_pulizia: "Noleggio pulizia",
-  vendita_pulizia: "Vendita pulizia",
-  assistenza_pulizia: "Assistenza pulizia",
+  vendita_prodotti: "Vendita prodotti",
+  vendita_servizi: "Vendita servizi",
+  noleggio_attrezzature: "Noleggio attrezzature",
+  assistenza_clienti: "Assistenza clienti",
 };
 
 export const BUSINESS_LINES = Object.keys(BUSINESS_LINE_LABELS);

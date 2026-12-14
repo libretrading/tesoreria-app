@@ -25,13 +25,13 @@ async function main() {
   // -------------------------------------------------------------------
 
   const intesa = await prisma.bank.create({
-    data: { companyId, name: "Intesa Sanpaolo", note: "Banca principale, conto operativo" },
+    data: { companyId, name: "Banca Uno", note: "Banca principale, conto operativo" },
   });
   const unicredit = await prisma.bank.create({
-    data: { companyId, name: "UniCredit", note: "SBF su fatture noleggio + mutuo flotta" },
+    data: { companyId, name: "Banca Due", note: "SBF su fatture + mutuo" },
   });
   const bper = await prisma.bank.create({
-    data: { companyId, name: "BPER Banca", note: "Leasing macchine pulizia industriale" },
+    data: { companyId, name: "Banca Tre", note: "Leasing attrezzature" },
   });
 
   await prisma.bankFacility.create({
@@ -56,7 +56,7 @@ async function main() {
       interestRate: 4.5,
       startDate: subDays(today, 600),
       endDate: addMonths(today, 6),
-      note: "Fido SBF su fatture noleggio e assistenza",
+      note: "Fido SBF su fatture",
     },
   });
 
@@ -72,7 +72,7 @@ async function main() {
       interestRate: 3.25,
       startDate: subDays(today, 365),
       endDate: addMonths(today, 55),
-      note: "Mutuo acquisto flotta carrelli a noleggio",
+      note: "Mutuo acquisto attrezzature",
     },
   });
 
@@ -86,7 +86,7 @@ async function main() {
       interestRate: 3.9,
       startDate: subDays(today, 200),
       endDate: addMonths(today, 40),
-      note: "Leasing lavasciuga industriali",
+      note: "Leasing macchinari",
     },
   });
 
@@ -164,21 +164,21 @@ async function main() {
   // -------------------------------------------------------------------
 
   const clienteLogistica = await prisma.counterparty.create({
-    data: { companyId, type: "cliente", name: "Logistica Bianchi Srl" },
+    data: { companyId, type: "cliente", name: "Cliente Uno Srl" },
   });
   const clienteFacchini = await prisma.counterparty.create({
-    data: { companyId, type: "cliente", name: "Facchini & Co. SpA" },
+    data: { companyId, type: "cliente", name: "Cliente Due SpA" },
   });
   const fornitoreRicambi = await prisma.counterparty.create({
     data: {
       companyId,
       type: "fornitore",
-      name: "Ricambi Industriali Rossi Srl",
-      note: "Fornitore principale ricambi carrelli",
+      name: "Fornitore Uno Srl",
+      note: "Fornitore principale",
     },
   });
   const fornitoreCarburanti = await prisma.counterparty.create({
-    data: { companyId, type: "fornitore", name: "Energas Distribuzione Spa" },
+    data: { companyId, type: "fornitore", name: "Fornitore Due Spa" },
   });
 
   // -------------------------------------------------------------------
@@ -192,7 +192,7 @@ async function main() {
         counterpartyId: clienteLogistica.id,
         amount: 4200,
         dueDate: addMonths(today, 0),
-        businessLine: "noleggio_carrelli",
+        businessLine: "noleggio_attrezzature",
         status: "aperto",
       },
       {
@@ -200,7 +200,7 @@ async function main() {
         counterpartyId: clienteLogistica.id,
         amount: 1350,
         dueDate: subDays(today, 45),
-        businessLine: "assistenza_carrelli",
+        businessLine: "assistenza_clienti",
         status: "insoluto",
       },
       {
@@ -208,7 +208,7 @@ async function main() {
         counterpartyId: clienteFacchini.id,
         amount: 18500,
         dueDate: subDays(today, 10),
-        businessLine: "vendita_carrelli",
+        businessLine: "vendita_prodotti",
         status: "incassato",
         collectedDate: subDays(today, 8),
       },
@@ -217,7 +217,7 @@ async function main() {
         counterpartyId: clienteFacchini.id,
         amount: 2600,
         dueDate: addMonths(today, 1),
-        businessLine: "noleggio_pulizia",
+        businessLine: "vendita_servizi",
         status: "aperto",
       },
     ],
@@ -262,7 +262,7 @@ async function main() {
     data: [
       {
         companyId,
-        description: "Stipendi personale officina",
+        description: "Stipendi personale",
         type: "uscita",
         category: "dipendenti",
         amount: 14500,
@@ -280,7 +280,7 @@ async function main() {
       },
       {
         companyId,
-        description: "Canone assistenza gestionale",
+        description: "Canone software gestionale",
         type: "uscita",
         category: "altro",
         amount: 380,
