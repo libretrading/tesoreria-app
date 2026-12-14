@@ -1,0 +1,271 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// Campi "enum" sono modellati come String (non `enum` Prisma) perche' il
+// connector SQLite non supporta enum nativi. Questo mantiene lo schema
+// identico se in futuro si migra a Postgres, e lascia margine per valori
+// non ancora mappati durante un import CSV. La validazione dei valori
+// ammessi (elencati nei commenti sopra ogni campo) va fatta a livello
+// applicativo con Zod.
+
+// ---------------------------------------------------------------------
+// Aziende (multi-tenant: ogni azienda ha la propria contabilita' separata)
+// ---------------------------------------------------------------------
+
+model Company {
+  id        String   @id @default(cuid())
+  name      String
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  banks               Bank[]
+  counterparties      Counterparty[]
+  recurringItems      RecurringItem[]
+  alertThresholds     AlertThreshold[]
+  financialSnapshots  FinancialSnapshot[]
+}
+
+// ---------------------------------------------------------------------
+// Banche, linee di credito, piani di ammortamento, saldi storici
+// ---------------------------------------------------------------------
+
+model Bank {
+  id        String   @id @default(cuid())
+  companyId String
+  name      String
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company          Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  facilities       BankFacility[]
+  balanceSnapshots BankBalanceSnapshot[]
+  alertThresholds  AlertThreshold[]
+
+  @@index([companyId])
+}
+
+/// type: conto_corrente | anticipo_fatture_sbf | mutuo | leasing
+model BankFacility {
+  id           String    @id @default(cuid())
+  companyId    String
+  bankId       String
+  type         String
+  plafond      Decimal
+  /// importo attualmente utilizzato del plafond (aggiornamento manuale,
+  /// rilevante per conto_corrente/anticipo_fatture_sbf; per mutuo/leasing
+  /// l'esposizione si legge dal piano di ammortamento in LoanScheduleRow)
+  usedAmount   Decimal   @default(0)
+  /// tasso annuo in percentuale, es. 3.25 = 3.25%
+  interestRate Decimal?
+  startDate    DateTime
+  endDate      DateTime?
+  note         String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  bank         Bank              @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  scheduleRows LoanScheduleRow[]
+
+  @@index([companyId])
+  @@index([bankId])
+  @@index([type])
+}
+
+/// piano di ammortamento per BankFacility di tipo mutuo/leasing
+model LoanScheduleRow {
+  id                   String   @id @default(cuid())
+  companyId            String
+  bankFacilityId       String
+  dueDate              DateTime
+  outstandingPrincipal Decimal
+  principalAmount      Decimal
+  interestAmount       Decimal
+  paid                 Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  bankFacility BankFacility @relation(fields: [bankFacilityId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([bankFacilityId])
+  @@index([dueDate])
+}
+
+// TODO: import futuro da estratto conto bancario CSV/Excel — vedi
+// NOTES.md. Il vincolo unique (bankId, date) sotto rende l'import
+// naturalmente idempotente via upsert, nessun campo aggiuntivo necessario.
+
+/// saldo di una banca a una data (inserimento manuale, storico liquidita')
+model BankBalanceSnapshot {
+  id        String   @id @default(cuid())
+  companyId String
+  bankId    String
+  date      DateTime
+  balance   Decimal
+  note      String?
+  createdAt DateTime @default(now())
+
+  bank Bank @relation(fields: [bankId], references: [id], onDelete: Cascade)
+
+  @@unique([bankId, date])
+  @@index([companyId])
+  @@index([bankId])
+  @@index([date])
+}
+
+// ---------------------------------------------------------------------
+// Anagrafica, scadenzario attivo/passivo, ricorrenti
+// ---------------------------------------------------------------------
+
+/// type: cliente | fornitore
+model Counterparty {
+  id        String   @id @default(cuid())
+  companyId String
+  type      String
+  name      String
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  receivables    Receivable[]
+  payables       Payable[]
+  recurringItems RecurringItem[]
+
+  @@index([companyId])
+  @@index([type])
+}
+
+// TODO: import futuro da CSV/Excel gestionale — vedi NOTES.md per il
+// mapping colonne e la proposta di campo `externalRef` per deduplica.
+
+/// businessLine: noleggio_carrelli | vendita_carrelli | assistenza_carrelli |
+///               noleggio_pulizia | vendita_pulizia | assistenza_pulizia
+/// status: aperto | incassato | insoluto
+model Receivable {
+  id             String    @id @default(cuid())
+  companyId      String
+  counterpartyId String
+  amount         Decimal
+  dueDate        DateTime
+  businessLine   String
+  status         String    @default("aperto")
+  collectedDate  DateTime?
+  note           String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  counterparty Counterparty @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
+
+  @@index([companyId])
+  @@index([counterpartyId])
+  @@index([dueDate])
+  @@index([status])
+  @@index([businessLine])
+}
+
+/// status: aperto | pagato
+model Payable {
+  id             String    @id @default(cuid())
+  companyId      String
+  counterpartyId String
+  amount         Decimal
+  dueDate        DateTime
+  status         String    @default("aperto")
+  paidDate       DateTime?
+  note           String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  counterparty Counterparty @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
+
+  @@index([companyId])
+  @@index([counterpartyId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+/// type: entrata | uscita
+/// frequency: mensile | trimestrale | semestrale | annuale
+/// category: iva | ires | irap | dipendenti | altro
+model RecurringItem {
+  id             String   @id @default(cuid())
+  companyId      String
+  description    String
+  type           String
+  category       String   @default("altro")
+  amount         Decimal
+  frequency      String
+  nextDueDate    DateTime
+  note           String?
+  active         Boolean  @default(true)
+  /// collegamento opzionale a cliente/fornitore, solo informativo — non
+  /// entra nei calcoli di esposizione/concentrazione (quelli restano sui
+  /// soli Receivable/Payable effettivamente fatturati)
+  counterpartyId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  counterparty Counterparty? @relation(fields: [counterpartyId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([category])
+  @@index([counterpartyId])
+}
+
+// ---------------------------------------------------------------------
+// Soglie di allerta
+// ---------------------------------------------------------------------
+
+/// type: liquidita_minima | utilizzo_fido_max | giorni_ritardo_credito
+/// bankId valorizzato solo per soglie specifiche di una banca (es. % fido);
+/// null per soglie globali (es. liquidita' minima complessiva)
+model AlertThreshold {
+  id        String   @id @default(cuid())
+  companyId String
+  type      String
+  value     Decimal
+  bankId    String?
+  note      String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  bank    Bank?   @relation(fields: [bankId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([bankId])
+  @@index([type])
+}
+
+// ---------------------------------------------------------------------
+// Dati finanziari aziendali (leva finanziaria)
+// ---------------------------------------------------------------------
+
+/// patrimonio netto ed EBITDA, inseriti manualmente a cadenza periodica
+/// (tipicamente trimestrale); usati per i KPI di leva finanziaria
+model FinancialSnapshot {
+  id        String   @id @default(cuid())
+  companyId String
+  date      DateTime
+  equity    Decimal
+  ebitda    Decimal
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, date])
+  @@index([companyId])
+}

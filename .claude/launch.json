@@ -1,0 +1,40 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "tesoreria-app",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "esseci-hmi-mock",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "/home/novus/Desktop/esseci-plc/hmi/server.py",
+        "--mock",
+        "--port",
+        "8765"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "esseci-plc-python",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "/home/novus/Desktop/esseci-plc/bin/esseci_plc.py",
+        "run",
+        "--io",
+        "sim",
+        "--time-scale",
+        "3",
+        "--hmi",
+        "8765"
+      ],
+      "port": 8765
+    }
+  ]
+}
