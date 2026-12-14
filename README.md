@@ -52,6 +52,23 @@ Il database è un singolo file locale (`dev.db`): nessun server da installare.
 
 Per l'uso quotidiano, più veloce: `npm run build` e poi `npm run start`.
 
+## Avvio con un doppio clic (Windows)
+
+Dopo l'installazione, per non usare il terminale ogni volta, crea il collegamento sul Desktop
+(una volta sola, da PowerShell nella cartella del progetto):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\crea-collegamento-desktop.ps1
+```
+
+Da quel momento basta il doppio clic sull'icona **Tesoreria**: avvia il server, apre il browser
+e alla prima esecuzione installa e compila da solo. La finestra nera nella barra delle
+applicazioni è il server: se la chiudi, l'app si spegne.
+
+Dopo aver modificato il codice (anche con Codex), l'app avviata così usa la versione compilata
+in precedenza. Per applicare le modifiche, avvia con `avvia-tesoreria.bat ricompila`
+oppure esegui `npm run build`.
+
 **Backup:** tutti i dati sono nel file `dev.db` nella cartella del progetto. Copialo
 periodicamente. Non va mai committato (è già in `.gitignore`).
 
